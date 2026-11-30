@@ -169,6 +169,101 @@ export function tournamentEnded(matches: MatchLite[], info: Map<string, RoundInf
   return [...info.values()].some((r) => r.phaseKey === def.key && r.stage === 'final')
 }
 
+// ---------------------------------------------------------------------------
+// Partidos provisorios (los carga un admin antes de que ESPN publique el cruce)
+// ---------------------------------------------------------------------------
+
+type MatchWithTeams = MatchLite & { home_team?: string | null; away_team?: string | null }
+
+// Instancias de la fase de playoffs en curso: la última con datos y su ronda.
+function playoffStagesPresent(matches: MatchLite[]) {
+  const info = buildRoundInfo(matches)
+  const last = [...info.keys()].sort().pop()
+  const def = phaseDefOf(last)
+  if (!def || def.kind !== 'playoffs') return null
+  const present = new Map<StageKey, { round: string; count: number }>()
+  let lastIdx = -1
+  let lastRound = ''
+  for (const r of info.values()) {
+    if (r.phaseKey !== def.key) continue
+    if (r.round > lastRound) lastRound = r.round
+    if (!r.stage) continue
+    const count = matches.filter((m) => m.round === r.round).length
+    present.set(r.stage, { round: r.round, count })
+    lastIdx = Math.max(lastIdx, STAGES.findIndex((s) => s.key === r.stage))
+  }
+  return { def, info, present, lastIdx, lastRound }
+}
+
+/**
+ * Instancias que se pueden cargar a mano: la última que ya tiene partidos, si
+ * todavía le faltan (ej. una semi cargada y la otra no), y la siguiente.
+ * No se puede saltear una (cargar la final sin semis): la instancia de cada
+ * ronda se deduce del orden, y una ronda salteada se nombraría mal.
+ */
+export function provisionalStageOptions(matches: MatchLite[]): { key: StageKey; name: string }[] {
+  const ctx = playoffStagesPresent(matches)
+  if (!ctx || ctx.lastIdx < 0) return []
+  const out: { key: StageKey; name: string }[] = []
+  const last = STAGES[ctx.lastIdx]
+  if ((ctx.present.get(last.key)?.count ?? 0) < last.size) out.push({ key: last.key, name: last.name })
+  const next = STAGES[ctx.lastIdx + 1]
+  if (next) out.push({ key: next.key, name: next.name })
+  return out
+}
+
+export type ProvisionalPlan = { ok: true; round: string } | { ok: false; error: string }
+
+/**
+ * Valida un partido provisorio y le asigna la clave de ronda (`round`):
+ * - Si la instancia ya tiene partidos, la misma clave (las dos semis juntas).
+ * - Si es nueva, el día UTC del partido, igual que hace el sync con ESPN. Tiene
+ *   que quedar después de la última ronda: la instancia se deduce del orden.
+ */
+export function planProvisionalMatch(
+  matches: MatchWithTeams[],
+  input: { stage: string; home: string; away: string; kickoff: Date },
+  now: number = Date.now()
+): ProvisionalPlan {
+  const ctx = playoffStagesPresent(matches)
+  const options = provisionalStageOptions(matches)
+  const opt = options.find((o) => o.key === input.stage)
+  if (!ctx || !opt) {
+    return {
+      ok: false,
+      error: options.length
+        ? `Solo se pueden cargar partidos de: ${options.map((o) => o.name).join(' o ')}.`
+        : 'No hay una instancia de playoffs para completar.',
+    }
+  }
+  const home = input.home.trim()
+  const away = input.away.trim()
+  if (!home || !away) return { ok: false, error: 'Elegí los dos equipos.' }
+  if (home === away) return { ok: false, error: 'Local y visitante no pueden ser el mismo equipo.' }
+  const t = input.kickoff.getTime()
+  if (!Number.isFinite(t)) return { ok: false, error: 'La fecha y hora no son válidas.' }
+  if (t <= now) return { ok: false, error: 'El partido tiene que ser a futuro (si no, no se puede pronosticar).' }
+
+  const existing = ctx.present.get(opt.key)
+  if (existing) {
+    const size = STAGES.find((s) => s.key === opt.key)!.size
+    if (existing.count >= size) return { ok: false, error: `${opt.name} ya tiene sus ${size} partidos.` }
+    const busy = matches.some(
+      (m) => m.round === existing.round && (m.home_team === home || m.away_team === home || m.home_team === away || m.away_team === away)
+    )
+    if (busy) return { ok: false, error: `Alguno de los dos equipos ya tiene partido en ${opt.name}.` }
+    return { ok: true, round: existing.round }
+  }
+
+  const round = input.kickoff.toISOString().slice(0, 10)
+  if (round <= ctx.lastRound) {
+    const prev = ctx.info.get(ctx.lastRound)?.label ?? 'la ronda anterior'
+    return { ok: false, error: `${opt.name} tiene que jugarse después de ${prev}.` }
+  }
+  if (phaseDefOf(round)?.key !== ctx.def.key) return { ok: false, error: 'La fecha cae fuera de los playoffs.' }
+  return { ok: true, round }
+}
+
 // Versión serializable (para pasar de server a client components).
 export function roundLabelRecord(info: Map<string, RoundInfo>): Record<string, string> {
   const rec: Record<string, string> = {}

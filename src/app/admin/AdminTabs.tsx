@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { approveUser, deleteUser, toggleFeatured } from './actions';
 import { fechaCompleta } from '@/lib/fecha';
 import ConfirmSubmit from '@/components/ConfirmSubmit/ConfirmSubmit';
+import ProvisionalMatches, { type ProvisionalRow } from './ProvisionalMatches';
 
 type UserRow = {
   id: string;
@@ -32,10 +33,16 @@ export default function AdminTabs({
   approved,
   pending,
   matchesList,
+  provisional,
 }: {
   approved: UserRow[];
   pending: UserRow[];
   matchesList: MatchRow[];
+  provisional: {
+    options: { key: string; name: string }[];
+    teams: string[];
+    provisionals: ProvisionalRow[];
+  };
 }) {
   // Si hay solicitudes pendientes, arrancamos ahí; si no, en usuarios.
   const [tab, setTab] = useState<Tab>(pending.length > 0 ? 'solicitudes' : 'usuarios');
@@ -222,6 +229,7 @@ Se borra la cuenta por completo y no se puede deshacer.`}
 
       {/* ================= Partido de la Fecha ================= */}
       {tab === 'partidos' && (
+        <>
         <section className="glass-panel animate-fade-in" style={{ padding: '1.5rem' }}>
           <h2 style={{ fontSize: '1.25rem', marginBottom: '0.35rem' }}>
             ⭐ Partido de la Fecha (vale doble)
@@ -261,6 +269,8 @@ Se borra la cuenta por completo y no se puede deshacer.`}
             </div>
           )}
         </section>
+        <ProvisionalMatches {...provisional} />
+        </>
       )}
 
       {/* ================= Todos los usuarios ================= */}

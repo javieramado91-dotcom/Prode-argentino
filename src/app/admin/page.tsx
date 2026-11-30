@@ -5,6 +5,8 @@ import AutoSync from '@/components/AutoSync/AutoSync'
 import TopNav from '@/components/TopNav/TopNav'
 import AdminTabs from './AdminTabs'
 import type { MatchRow, UserRow } from '@/lib/db-types'
+import { buildRoundInfo, isPlayoffRound, provisionalStageOptions } from '@/lib/phases'
+import { isProvisionalApiId } from '@/lib/provisional'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,11 +36,33 @@ export default async function AdminPage() {
   // Solo los partidos de la PRÓXIMA fecha (para elegir el "Partido de la Fecha").
   const { data: allMatches } = await supabase
     .from('matches')
-    .select('id, home_team, away_team, match_date, featured, status, round')
+    .select('id, api_id, home_team, away_team, match_date, featured, status, round')
     .order('match_date', { ascending: true })
 
-  const partidos: Pick<MatchRow, 'id' | 'home_team' | 'away_team' | 'match_date' | 'featured' | 'status' | 'round'>[] =
+  const partidos: Pick<MatchRow, 'id' | 'api_id' | 'home_team' | 'away_team' | 'match_date' | 'featured' | 'status' | 'round'>[] =
     allMatches || []
+
+  // Cruces de playoffs que ESPN todavía no publicó (carga manual).
+  const info = buildRoundInfo(partidos)
+  const playoffTeams = new Set<string>()
+  for (const m of partidos) {
+    if (!isPlayoffRound(m.round)) continue
+    playoffTeams.add(m.home_team)
+    playoffTeams.add(m.away_team)
+  }
+  const provisional = {
+    options: provisionalStageOptions(partidos),
+    teams: [...playoffTeams].sort((a, b) => a.localeCompare(b, 'es')),
+    provisionals: partidos
+      .filter((m) => isProvisionalApiId(m.api_id))
+      .map((m) => ({
+        id: m.id,
+        home_team: m.home_team,
+        away_team: m.away_team,
+        match_date: m.match_date,
+        label: (m.round && info.get(m.round)?.label) || 'Playoffs',
+      })),
+  }
   // Server Component dinámico:
   // la hora actual es un dato de entrada legítimo. Se lee UNA sola vez y se
   // reutiliza, que es lo que la regla busca evitar (varias lecturas divergentes).
@@ -65,6 +89,7 @@ export default async function AdminPage() {
         approved={approved}
         pending={pending}
         matchesList={matchesList}
+        provisional={provisional}
       />
     </main>
   )

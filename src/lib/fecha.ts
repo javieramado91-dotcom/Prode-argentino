@@ -58,6 +58,16 @@ export function fechaCompleta(iso: string): string {
   }).format(new Date(iso))
 }
 
+// "2026-12-05T21:00" (un <input type="datetime-local"> completado en hora
+// argentina) → instante real. `new Date("2026-12-05T21:00")` sin zona usaría la
+// del proceso, y en Vercel eso es UTC: el partido quedaría 3 horas antes.
+// Argentina no tiene horario de verano desde 2009, así que es siempre UTC-3.
+export function desdeHoraAR(local: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null
+  const d = new Date(`${local}:00-03:00`)
+  return Number.isFinite(d.getTime()) ? d : null
+}
+
 // "2026-09-19" en hora argentina. Sirve para saber si dos partidos caen el
 // mismo día PARA UN ARGENTINO (toDateString() usaría la zona del proceso).
 // Se arma con formatToParts porque es-AR formatea como "19/09/2026".
