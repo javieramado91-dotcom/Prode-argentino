@@ -86,6 +86,12 @@ oficial — **puede cambiar sin aviso, y ya lo hizo**.
   no todo junto. Hay un `console.error` de alerta si un mes roza el tope.
 - ESPN no da el número de fecha oficial: se deduce en `src/lib/rounds.ts`.
 
+- ESPN publica cada instancia de playoffs recién cuando se conocen los rivales. Para
+  pronosticar antes, un admin carga el cruce en `/admin` → Partidos, y el sync lo
+  engancha con el evento de ESPN cuando aparece (`src/lib/provisional.ts`). Los
+  provisorios llevan **`api_id` negativo, nunca NULL**: `schema.sql` borra los
+  partidos con `api_id` NULL junto con sus pronósticos.
+
 **Si el dashboard muestra "Error interno", probá los formatos de `dates` con curl antes
 de tocar código.** El mensaje de error señala el último tramo evaluado, no la causa.
 

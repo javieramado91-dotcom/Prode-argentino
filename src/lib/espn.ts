@@ -6,7 +6,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { mensajeDeError } from './errores'
 import { assignStableRounds } from '@/lib/rounds'
 import { windowMonths } from './espn-window'
-import { isPlayoffRound } from '@/lib/phases'
+import { buildRoundInfo, isPlayoffRound } from '@/lib/phases'
+import { isProvisionalApiId, linkProvisionals, stageFromSlug } from '@/lib/provisional'
 
 // Instancia eliminatoria según el slug de ESPN ('clausura---round-of-16',
 // 'apertura---quarterfinals', '...---final'). La fase regular es 'torneo-clausura'.
@@ -127,13 +128,50 @@ export async function syncMatches(writer: SupabaseClient): Promise<SyncResult> {
   // fantasma ni renombrar las demás.
   const { data: existing } = await writer
     .from('matches')
-    .select('api_id, round, match_date, home_team, away_team')
+    .select('id, api_id, round, match_date, home_team, away_team')
 
   // Los cruces de playoffs (octavos, cuartos, …) NO se agrupan por "equipo
   // repetido": ESPN puede publicar cruces con rivales a definir y además la
   // instancia ya viene informada. Se agrupan por instancia (season.slug).
-  const knockout = events.filter((e) => isKnockoutSlug(e.season?.slug))
-  const knockoutIds = new Set(knockout.map((e) => e.id))
+  const knockoutAll = events.filter((e) => isKnockoutSlug(e.season?.slug))
+  const knockoutIds = new Set(knockoutAll.map((e) => e.id))
+
+  // Partidos provisorios (cargados por un admin antes de que ESPN publicara el
+  // cruce): se enganchan con el evento de ESPN que les corresponde para que el
+  // upsert los actualice en vez de crear un duplicado. Ver src/lib/provisional.ts.
+  const provisionalRows = (existing || []).filter((m) => isProvisionalApiId(m.api_id))
+  const knownApiIds = new Set((existing || []).filter((m) => m.api_id != null).map((m) => String(m.api_id)))
+  const existingInfo = buildRoundInfo(existing || [])
+  const { links, deferred } = linkProvisionals(
+    provisionalRows.map((m) => ({
+      id: String(m.id),
+      home: m.home_team,
+      away: m.away_team,
+      date: m.match_date,
+      stage: (m.round && existingInfo.get(m.round)?.stage) || null,
+    })),
+    knockoutAll
+      .filter((e) => !knownApiIds.has(e.id))
+      .map((e) => {
+        const comp = e.competitions[0].competitors
+        return {
+          id: e.id,
+          home: comp.find((c) => c.homeAway === 'home')?.team.displayName ?? '',
+          away: comp.find((c) => c.homeAway === 'away')?.team.displayName ?? '',
+          date: e.date,
+          stage: stageFromSlug(e.season?.slug),
+        }
+      })
+  )
+  if (deferred.size > 0) {
+    console.error(
+      `sync ESPN: ${deferred.size} partido(s) de playoffs no coinciden con los provisorios; no se guardan hasta que coincidan:`,
+      [...deferred].join(', ')
+    )
+  }
+  // Los diferidos no se guardan en esta pasada: crearían un duplicado del provisorio.
+  const knockout = knockoutAll.filter((e) => !deferred.has(e.id))
+  const toSave = events.filter((e) => !deferred.has(e.id))
   const regular = events.filter((e) => !knockoutIds.has(e.id))
 
   const rounds = assignStableRounds(
@@ -163,6 +201,9 @@ export async function syncMatches(writer: SupabaseClient): Promise<SyncResult> {
   const storedRound = new Map(
     (existing || []).filter((m) => m.api_id != null).map((m) => [String(m.api_id), m.round as string | null])
   )
+  // El evento enganchado hereda la ronda del provisorio (así no cambia de clave).
+  const provisionalById = new Map(provisionalRows.map((m) => [String(m.id), m]))
+  for (const [eventId, provId] of links) storedRound.set(eventId, provisionalById.get(provId)?.round ?? null)
   const bySlug = new Map<string, EspnEvent[]>()
   for (const e of knockout) {
     const slug = e.season!.slug!
@@ -180,7 +221,7 @@ export async function syncMatches(writer: SupabaseClient): Promise<SyncResult> {
     const key = kept ?? first
     for (const e of evs) rounds.set(e.id, key)
   }
-  const rows = events.map((e) => {
+  const rows = toSave.map((e) => {
     const comp = e.competitions[0].competitors
     const home = comp.find((c) => c.homeAway === 'home')!
     const away = comp.find((c) => c.homeAway === 'away')!
@@ -199,6 +240,17 @@ export async function syncMatches(writer: SupabaseClient): Promise<SyncResult> {
       away_score: status === 'pending' ? null : toScore(away),
     }
   })
+
+  // Primero el provisorio recibe el id de ESPN y recién después va el upsert,
+  // que así lo encuentra por api_id y lo actualiza: mismo partido, mismos
+  // pronósticos. Al revés, el upsert insertaría un partido nuevo.
+  for (const [eventId, provId] of links) {
+    const { error: linkError } = await writer
+      .from('matches')
+      .update({ api_id: Number(eventId) })
+      .eq('id', provId)
+    if (linkError) return { ok: false, phase: 'upsert', error: linkError }
+  }
 
   const { error: upsertError } = await writer
     .from('matches')
