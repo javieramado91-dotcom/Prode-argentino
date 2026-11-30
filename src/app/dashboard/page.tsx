@@ -20,6 +20,7 @@ import { buildScopeData, meIn } from '@/lib/phaseData'
 import type { RoundScore } from '@/lib/awards'
 import type { MatchRow, PredictionRow } from '@/lib/db-types'
 import { VAPID_PUBLIC_KEY } from '@/lib/push/keys'
+import { isProvisionalApiId } from '@/lib/provisional'
 
 export const dynamic = 'force-dynamic'
 
@@ -102,6 +103,7 @@ export default async function DashboardPage() {
       round: m.round ?? undefined,
       roundLabel: m.round ? scope.labels[m.round] : undefined,
       predictable: isFuturePending && !!m.round && predictableRounds.has(m.round),
+      provisional: isProvisionalApiId(m.api_id),
       fechaOpen: m.round ? roundAllFinished.get(m.round) === false : false,
       userPrediction: pred
         ? {
