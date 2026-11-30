@@ -21,6 +21,10 @@ export interface MatchProps {
   round?: string;
   roundLabel?: string;
   predictable?: boolean;
+  // Cargado a mano antes de que ESPN lo publique (src/lib/provisional.ts): el
+  // día y la hora son una estimación temprana, a propósito, para que el
+  // pronóstico nunca quede abierto con el partido empezado. ESPN los corrige.
+  provisional?: boolean;
   // La fecha del partido todavía no cerró (algún partido de la fecha sin terminar).
   // Solo mientras está abierta se ven acá los pronósticos de los rivales del torneo.
   fechaOpen?: boolean;
@@ -138,8 +142,13 @@ export default function MatchCard({ match }: { match: MatchProps }) {
           <span className={styles.finishedTag}>Finalizado</span>
         ) : startedNotLive ? (
           <span className={styles.stateHint}>Comenzó · cerrado</span>
+        ) : match.provisional ? (
+          <span className={styles.dateTag}>Día y hora a confirmar</span>
         ) : (
           <span className={styles.dateTag}>{dateFormatted}</span>
+        )}
+        {match.provisional && canPredict && (
+          <span className={styles.stateHint}>Pronosticá antes del {dateFormatted}</span>
         )}
         {notYetOpen && <span className={styles.stateHint}>Se habilita pronto</span>}
         {canPredict && hasPrediction && !editing && (
