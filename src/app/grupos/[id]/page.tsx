@@ -19,6 +19,7 @@ import PhaseArchive from '@/components/PhaseArchive/PhaseArchive'
 import PageTabs from '@/components/PageTabs/PageTabs'
 import { IconArchive, IconArrowRight, IconBracket, IconTable, IconUsers, IconWhatsapp } from '@/components/Icons/Icons'
 import { buildScopeData, meIn } from '@/lib/phaseData'
+import { tournamentEnded as isTournamentEnded } from '@/lib/phases'
 import { computeFechaWinners, type RoundScore } from '@/lib/awards'
 import type { MatchRow } from '@/lib/db-types'
 import { pickFlyerFecha } from '@/lib/flyer'
@@ -74,9 +75,10 @@ export default async function GrupoDetallePage(props: {
   const startLabel = group.start_round ? scope.labels[group.start_round] ?? null : null
 
   // Estado del torneo argentino / del torneo de amigos.
-  // "Terminó" = no quedan partidos sin finalizar (ESPN no da un flag de fin).
+  // "Terminó" = Final jugada y nada pendiente (ver tournamentEnded: que todo lo
+  // cargado esté finalizado no alcanza, ESPN publica cada instancia días después).
   const maxRound = roundOrder[roundOrder.length - 1] || null
-  const tournamentEnded = matchesList.length > 0 && matchesList.every((m) => m.status === 'finished')
+  const tournamentEnded = isTournamentEnded(matchesList, scope.info)
   const groupStarted = !group.start_round || (maxRound !== null && group.start_round <= maxRound)
   const finalized = tournamentEnded && groupStarted
   const waiting = tournamentEnded && !groupStarted
