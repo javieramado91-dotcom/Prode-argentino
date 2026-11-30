@@ -67,8 +67,23 @@ export const STAGES: { key: StageKey; name: string; short: string; size: number 
 // Cuadro que se muestra en la UI (el Clausura arranca en octavos).
 export const BRACKET: StageKey[] = ['r16', 'qf', 'sf', 'final']
 
-function stageBySize(n: number) {
-  return STAGES.find((s) => s.size === n) ?? null
+// Instancia de una ronda de playoffs. Las instancias van en orden (octavos →
+// cuartos → semis → final), así que cada ronda es la que sigue a la anterior.
+// Mirar solo la cantidad de partidos no alcanza: ESPN a veces publica una
+// instancia incompleta (una semi con rivales definidos y la otra todavía no) y
+// "1 partido" se confundiría con la Final. La primera ronda de la fase sí se
+// reconoce por tamaño, porque no hay una anterior contra la cual ubicarla.
+function nextStageIndex(prev: number | null, n: number): number | null {
+  if (n <= 0) return null
+  if (prev === null) {
+    const exact = STAGES.findIndex((s) => s.size === n)
+    if (exact >= 0) return exact
+    // Instancia publicada a medias: la más chica que todavía la contiene.
+    for (let i = STAGES.length - 1; i >= 0; i--) if (STAGES[i].size >= n) return i
+    return null
+  }
+  const next = prev + 1
+  return next < STAGES.length && STAGES[next].size >= n ? next : null
 }
 
 // ---------------------------------------------------------------------------
@@ -101,7 +116,8 @@ export function buildRoundInfo(matches: MatchLite[]): Map<string, RoundInfo> {
   const rounds = [...counts.keys()].sort()
 
   const seqByPhase = new Map<string, number>()
-  const usedStages = new Set<string>()
+  // Última instancia asignada en cada fase de playoffs (índice en STAGES).
+  const lastStage = new Map<string, number>()
   const out = new Map<string, RoundInfo>()
   for (const round of rounds) {
     const def = phaseDefOf(round)
@@ -110,10 +126,10 @@ export function buildRoundInfo(matches: MatchLite[]): Map<string, RoundInfo> {
     seqByPhase.set(phaseKey ?? '-', seq)
 
     if (def?.kind === 'playoffs') {
-      const st = stageBySize(counts.get(round) || 0)
-      const stageId = st ? `${phaseKey}:${st.key}` : null
-      if (st && stageId && !usedStages.has(stageId)) {
-        usedStages.add(stageId)
+      const idx = nextStageIndex(lastStage.get(def.key) ?? null, counts.get(round) || 0)
+      const st = idx === null ? null : STAGES[idx]
+      if (st && idx !== null) {
+        lastStage.set(def.key, idx)
         out.set(round, { round, phaseKey, kind: 'playoffs', label: st.name, short: st.short, number: null, stage: st.key })
       } else {
         out.set(round, { round, phaseKey, kind: 'playoffs', label: `Playoffs · Ronda ${seq}`, short: `R${seq}`, number: null, stage: null })
@@ -129,6 +145,28 @@ export function buildRoundInfo(matches: MatchLite[]): Map<string, RoundInfo> {
 export function roundLabel(info: Map<string, RoundInfo>, round: string | null | undefined): string {
   if (!round) return 'Fecha'
   return info.get(round)?.label ?? 'Fecha'
+}
+
+/**
+ * ¿Terminó el torneo argentino? ESPN no da un flag de fin, y "no quedan
+ * partidos sin finalizar" no alcanza: entre una instancia y la siguiente ESPN
+ * tarda días en publicar los cruces (los rivales salen de la ronda anterior), y
+ * en ese hueco todo lo cargado está finalizado. Así se dio por terminado el
+ * Clausura 2026 con las semis y la final por jugar.
+ *
+ * Termina cuando no queda nada pendiente Y la última fase está cerrada de
+ * verdad: si son playoffs, con la Final jugada; si es una fase regular a la que
+ * le siguen playoffs (`to` definido), nunca (faltan los playoffs).
+ */
+export function tournamentEnded(matches: MatchLite[], info: Map<string, RoundInfo> = buildRoundInfo(matches)): boolean {
+  if (matches.length === 0) return false
+  if (matches.some((m) => m.status !== 'finished')) return false
+  const last = [...info.keys()].sort().pop()
+  const def = phaseDefOf(last)
+  // Temporada sin fases configuradas en PHASES: no hay más información.
+  if (!def) return true
+  if (def.kind === 'regular') return def.to === null
+  return [...info.values()].some((r) => r.phaseKey === def.key && r.stage === 'final')
 }
 
 // Versión serializable (para pasar de server a client components).

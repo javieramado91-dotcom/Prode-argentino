@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { tournamentEnded } from '@/lib/phases';
 
 export type UserMatch = { id: string; display_name: string };
 
@@ -94,6 +95,15 @@ export async function renewGroupAction(formData: FormData) {
   if (!user) redirect('/login')
 
   const groupId = formData.get('groupId') as string
+
+  // renew_group (SQL) solo exige que no queden partidos sin finalizar, y eso
+  // también se cumple entre una instancia de playoffs y la siguiente, antes de
+  // que ESPN publique los cruces. Renovar ahí parte el torneo a la mitad.
+  const { data: matchRows } = await supabase.from('matches').select('round, status, match_date')
+  if (!tournamentEnded(matchRows || [])) {
+    redirect(`/grupos/${groupId}?error=` + encodeURIComponent('El torneo argentino todavía no terminó: faltan instancias de playoffs.'))
+  }
+
   const { data, error } = await supabase.rpc('renew_group', { gid: groupId })
   if (error) redirect(`/grupos/${groupId}?error=` + encodeURIComponent(error.message))
 

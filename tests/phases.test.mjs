@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildRoundInfo, buildPhases, phaseStandings, standingPositions, isPlayoffRound } from '../src/lib/phases.ts'
+import { buildRoundInfo, buildPhases, phaseStandings, standingPositions, isPlayoffRound, tournamentEnded } from '../src/lib/phases.ts'
 
 const match = (round, status = 'finished', date = `${round}T20:00:00Z`) => ({ round, status, match_date: date })
 
@@ -56,4 +56,39 @@ test('la tabla de playoffs suma solo sus rondas y desempata por exactos', () => 
   ])
   assert.deepEqual(standingPositions(rows), [1, 2, 3, 4])
   assert.deepEqual(standingPositions([{ points: 5, exacts: 1 }, { points: 5, exacts: 1 }, { points: 3, exacts: 0 }]), [1, 1, 3])
+})
+
+// Clausura 2026 al 30/11: octavos y cuartos jugados, ESPN todavía no publicó
+// las semis. Todo lo cargado está finalizado pero el torneo NO terminó.
+const clausuraHastaCuartos = () => [
+  ...Array.from({ length: 15 }, () => match('2026-11-08')),
+  ...Array.from({ length: 8 }, () => match('2026-11-20')),
+  ...Array.from({ length: 4 }, () => match('2026-11-28')),
+]
+
+test('no da por terminado el torneo si faltan instancias de playoffs por publicar', () => {
+  assert.equal(tournamentEnded(clausuraHastaCuartos()), false)
+  // Con las semis jugadas y la final sin publicar, tampoco.
+  assert.equal(tournamentEnded([...clausuraHastaCuartos(), match('2026-12-05'), match('2026-12-05')]), false)
+})
+
+test('el torneo termina recién con la final jugada', () => {
+  const semis = [match('2026-12-05'), match('2026-12-05')]
+  assert.equal(tournamentEnded([...clausuraHastaCuartos(), ...semis, match('2026-12-13', 'pending')]), false)
+  assert.equal(tournamentEnded([...clausuraHastaCuartos(), ...semis, match('2026-12-13')]), true)
+})
+
+test('fase regular cerrada sin playoffs publicados todavía: no terminó', () => {
+  assert.equal(tournamentEnded(Array.from({ length: 15 }, () => match('2026-11-08'))), false)
+})
+
+test('una semi publicada sola no se confunde con la final', () => {
+  const info = buildRoundInfo([...clausuraHastaCuartos(), match('2026-12-05')])
+  assert.equal(info.get('2026-11-28').label, 'Cuartos de final')
+  assert.equal(info.get('2026-12-05').label, 'Semifinales')
+  assert.equal(tournamentEnded([...clausuraHastaCuartos(), match('2026-12-05')]), false)
+})
+
+test('sin partidos no hay torneo terminado', () => {
+  assert.equal(tournamentEnded([]), false)
 })
