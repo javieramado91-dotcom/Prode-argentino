@@ -19,7 +19,6 @@ import PhaseArchive from '@/components/PhaseArchive/PhaseArchive'
 import PageTabs from '@/components/PageTabs/PageTabs'
 import { IconArchive, IconArrowRight, IconBracket, IconTable, IconUsers, IconWhatsapp } from '@/components/Icons/Icons'
 import { buildScopeData, meIn } from '@/lib/phaseData'
-import { tournamentEnded as isTournamentEnded } from '@/lib/phases'
 import { computeFechaWinners, type RoundScore } from '@/lib/awards'
 import type { MatchRow } from '@/lib/db-types'
 import { pickFlyerFecha } from '@/lib/flyer'
@@ -78,7 +77,7 @@ export default async function GrupoDetallePage(props: {
   // "Terminó" = Final jugada y nada pendiente (ver tournamentEnded: que todo lo
   // cargado esté finalizado no alcanza, ESPN publica cada instancia días después).
   const maxRound = roundOrder[roundOrder.length - 1] || null
-  const tournamentEnded = isTournamentEnded(matchesList, scope.info)
+  const tournamentEnded = scope.ended
   const groupStarted = !group.start_round || (maxRound !== null && group.start_round <= maxRound)
   const finalized = tournamentEnded && groupStarted
   const waiting = tournamentEnded && !groupStarted
@@ -203,6 +202,7 @@ export default async function GrupoDetallePage(props: {
                 context="torneo"
                 title={`${group.name} · Playoffs`}
                 badge="PLAYOFFS"
+                awardsReady={scope.ended}
               />
             </div>
           </>

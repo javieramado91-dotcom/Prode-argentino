@@ -177,6 +177,7 @@ export default async function DashboardPage() {
       context="general"
       title="Playoffs · Ranking general"
       badge="PLAYOFFS"
+      awardsReady={scope.ended}
     />
   ) : (
     <SeasonAwards scores={scores} roundOrder={[...scope.info.keys()].sort()} labels={scope.info} context="general" />

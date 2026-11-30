@@ -13,6 +13,7 @@ export default function SeasonAwards({
   labels,
   roundWord = 'fecha',
   badge,
+  awardsReady = true,
 }: {
   scores: RoundScore[]
   roundOrder: string[]
@@ -21,6 +22,10 @@ export default function SeasonAwards({
   labels?: Map<string, RoundInfo>
   roundWord?: 'fecha' | 'ronda'
   badge?: string
+  // false = la fase sigue en juego: los premios todavía no se entregan (con la
+  // fase abierta parecían definitivos y confundían). El ganador de cada ronda
+  // sí se muestra, porque esa ronda ya cerró.
+  awardsReady?: boolean
 }) {
   const fechaWinners = computeFechaWinners(scores, roundOrder, labels)
   const awards = computeAwards(scores, fechaWinners, { roundWord })
@@ -32,6 +37,18 @@ export default function SeasonAwards({
       <div className="glass-panel empty-state">
         Todavía no hay ninguna {word} terminada. Cuando se cierre la primera vas a ver acá al ganador
         y los premios{context === 'torneo' ? ' del torneo' : ''}.
+      </div>
+    )
+  }
+
+  if (!awardsReady) {
+    return (
+      <div>
+        <div className="glass-panel empty-state" style={{ marginBottom: '1.75rem' }}>
+          🏆 Los premios se entregan cuando termine la final.
+        </div>
+        <h3 className="section-title">Ganador de cada {word}</h3>
+        <FechaWinners title={shareTitle} fechas={fechaWinners} />
       </div>
     )
   }

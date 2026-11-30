@@ -9,6 +9,7 @@ import {
   buildRoundInfo,
   phaseStandings,
   pointsMatrix,
+  tournamentEnded,
   type BracketStage,
   type PhaseInfo,
   type RoundInfo,
@@ -30,6 +31,8 @@ export type ScopeData = {
   playoffScores: RoundScore[]
   stages: BracketStage[]
   archive: PhaseArchiveData | null
+  // El torneo argentino terminó (Final jugada): recién ahí se entregan los premios de Playoffs.
+  ended: boolean
 }
 
 const fmtDay = (iso: string) => diaMes(iso)
@@ -88,7 +91,9 @@ export function buildScopeData({
     }
   }
 
-  return { info, labels, phases, regular, playoffs, general, playoffRows, playoffScores, stages, archive }
+  const ended = tournamentEnded(matches, info)
+
+  return { info, labels, phases, regular, playoffs, general, playoffRows, playoffScores, stages, archive, ended }
 }
 
 export function meIn(rows: Standing[], meId: string) {
