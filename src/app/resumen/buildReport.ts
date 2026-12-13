@@ -53,7 +53,7 @@ export function buildReport({
   const gen = leaders(scope.general)
   if (gen) highlights.push({ title: 'Primero en la general', value: gen.names.join(' y '), detail: `${gen.points} pts en todo el Clausura` })
   if (prodeAll.bestSingle) {
-    highlights.push({ title: 'La mejor fecha', value: `${prodeAll.bestSingle.points} pts`, detail: `${prodeAll.bestSingle.name} en la ${prodeAll.bestSingle.label}` })
+    highlights.push({ title: 'La mejor fecha', value: `${prodeAll.bestSingle.points} pts`, detail: `${prodeAll.bestSingle.name} · ${prodeAll.bestSingle.label}` })
   }
   const topExacts = [...prodeAll.players].sort((a, b) => b.exacts - a.exacts)[0]
   if (topExacts && topExacts.exacts > 0) {
