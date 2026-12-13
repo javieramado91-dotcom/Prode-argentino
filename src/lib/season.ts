@@ -6,7 +6,9 @@
 // Con `closed: true` la app queda "congelada" en el Clausura 2026: el dashboard
 // y los torneos solo muestran las fechas de esa temporada aunque el sync traiga
 // partidos del 2027, la copa de playoffs queda cerrada con su campeón y se ve el
-// resumen del torneo. Para abrir la temporada 2027: agregar sus fases en PHASES
+// resumen del torneo. Un torneo renovado después de la final (start_round
+// posterior a SEASON.final.date) no queda congelado: es el próximo torneo del
+// grupo. Para abrir la temporada 2027: agregar sus fases en PHASES
 // (src/lib/phases.ts) y pasar `closed` a false (o armar la config nueva acá).
 
 export type ClosedSeason = {

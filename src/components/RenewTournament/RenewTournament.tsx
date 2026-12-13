@@ -8,12 +8,28 @@ export default function RenewTournament({
   finalized,
   waiting,
   isOwner,
+  compact = false,
 }: {
   groupId: string
   finalized: boolean
   waiting: boolean
   isOwner: boolean
+  // compact: solo el botón, para mostrarlo dentro del cartel de cierre de temporada.
+  compact?: boolean
 }) {
+  if (compact) {
+    if (!isOwner || !finalized) return null
+    return (
+      <form action={renewGroupAction} style={{ marginTop: '0.9rem' }}>
+        <input type="hidden" name="groupId" value={groupId} />
+        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0 0 0.6rem', lineHeight: 1.45 }}>
+          Cuando quieras abrir el próximo torneo, renovalo con los mismos jugadores. Este queda guardado como está.
+        </p>
+        <button type="submit" className="btn-ghost">🔄 Abrir el próximo torneo</button>
+      </form>
+    )
+  }
+
   if (waiting) {
     return (
       <section

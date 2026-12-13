@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { standingPositions, type Standing } from '@/lib/phases'
 import { FAREWELL, SEASON } from '@/lib/season'
@@ -53,12 +54,15 @@ export default function SeasonClosed({
   generalRows,
   reportHref,
   isGroup = false,
+  renew = null,
 }: {
   context: string
   playoffRows: Standing[]
   generalRows: Standing[]
   reportHref: string
   isGroup?: boolean
+  // Botón para abrir el próximo torneo (solo lo ve el creador del grupo).
+  renew?: ReactNode
 }) {
   const f = SEASON.final
   return (
@@ -89,6 +93,7 @@ export default function SeasonClosed({
         </Link>
         <span className={styles.note}>Las tablas y el historial quedan guardados para consultar.</span>
       </div>
+      {renew}
     </section>
   )
 }
