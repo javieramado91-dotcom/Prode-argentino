@@ -62,10 +62,14 @@ export default async function GrupoDetallePage(props: {
     supabase.rpc('get_group_round_scores', { gid: id }),
   ])
   // Temporada cerrada: solo cuenta lo del Clausura 2026 (ver src/lib/season.ts).
-  const matchesList: PartidoDeTorneo[] = ((allMatches || []) as PartidoDeTorneo[]).filter((m) => inClosedSeason(m.round))
+  // Un torneo renovado después de la final del Clausura 2026 es el próximo torneo
+  // del grupo: no lo congela el cierre de temporada ni muestra la despedida.
+  const isNextTournament = !!group.start_round && group.start_round > SEASON.final.date
+  const inScope = (round: string | null) => isNextTournament || inClosedSeason(round)
+  const matchesList: PartidoDeTorneo[] = ((allMatches || []) as PartidoDeTorneo[]).filter((m) => inScope(m.round))
   const memberRows: Row[] = data || []
   const members = memberRows.map((r) => ({ id: r.user_id, name: r.display_name }))
-  const scores = ((roundScores || []) as RoundScore[]).filter((s) => inClosedSeason(s.round))
+  const scores = ((roundScores || []) as RoundScore[]).filter((s) => inScope(s.round))
 
   const scope = buildScopeData({ matches: matchesList, scores, members, context: group.name })
   const roundOrder = [...scope.info.keys()].sort()
@@ -87,7 +91,7 @@ export default async function GrupoDetallePage(props: {
   const isOwner = group.owner_id === user.id
   // Copa cerrada hasta el año que viene: cartel de cierre en vez del de playoffs
   // y sin "Renovar" (se renueva cuando se abra la temporada 2027).
-  const seasonClosed = SEASON.closed && finalized
+  const seasonClosed = SEASON.closed && finalized && !isNextTournament
 
   // Rondas EN JUEGO: empezadas (algún partido ya arrancó) y no cerradas (algún
   // partido sin terminar). Por los postergados puede haber más de una a la vez.
@@ -258,6 +262,7 @@ export default async function GrupoDetallePage(props: {
           generalRows={scope.general}
           reportHref={`/resumen?t=${id}`}
           isGroup
+          renew={isOwner ? <RenewTournament groupId={id} finalized={finalized} waiting={false} isOwner compact /> : null}
         />
       ) : (
         <RenewTournament groupId={id} finalized={finalized} waiting={waiting} isOwner={isOwner} />
