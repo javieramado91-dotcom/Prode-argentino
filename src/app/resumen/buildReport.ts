@@ -73,8 +73,13 @@ export function buildReport({
     const who = [...wins.values()].filter((w) => w.n === maxWins).map((w) => w.name)
     highlights.push({ title: 'Más fechas ganadas', value: who.join(' y '), detail: plural(maxWins, 'fecha ganada', 'fechas ganadas') })
   }
-  if (prodeAll.hardest) {
-    highlights.push({ title: 'La fecha más difícil', value: prodeAll.hardest.label, detail: `${prodeAll.hardest.avg.toFixed(1).replace('.', ',')} pts de promedio` })
+  // La fecha más difícil se busca solo en la Fase de Grupos: las rondas de
+  // playoffs tienen menos partidos (la final, uno solo) y no se comparan bien.
+  const playoffSet = new Set(playoffRounds)
+  const groupAverages = prodeAll.roundAverages.filter((r) => !playoffSet.has(r.round))
+  const hardest = groupAverages.length ? groupAverages.reduce((min, r) => (r.avg < min.avg ? r : min)) : null
+  if (hardest) {
+    highlights.push({ title: 'La fecha más difícil', value: hardest.label, detail: `${hardest.avg.toFixed(1).replace('.', ',')} pts de promedio` })
   }
 
   // ---- Camino a la final (cuadro de playoffs)

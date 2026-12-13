@@ -123,7 +123,7 @@ export default function SeasonReport({
           <button type="button" role="tab" aria-selected={phase === 'playoffs'} className="gold" onClick={() => setPhase('playoffs')}>Copa Playoffs</button>
         </div>
       )}
-      <div className={styles.tiles}>
+      <div className={`${styles.tiles} ${styles.tiles3}`}>
         {highlights.map((h) => (
           <Tile key={h.title} label={h.title} value={h.value} detail={h.detail} />
         ))}

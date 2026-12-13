@@ -64,6 +64,14 @@
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
+.tiles3 {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+@media (min-width: 760px) {
+  .tiles3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
 .tile {
   display: flex;
   flex-direction: column;
@@ -324,7 +332,7 @@
 /* camino a la final */
 .path {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 0.75rem;
 }
 .pathStage {
