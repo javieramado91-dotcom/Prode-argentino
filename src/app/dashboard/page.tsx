@@ -21,6 +21,8 @@ import type { RoundScore } from '@/lib/awards'
 import type { MatchRow, PredictionRow } from '@/lib/db-types'
 import { VAPID_PUBLIC_KEY } from '@/lib/push/keys'
 import { isProvisionalApiId } from '@/lib/provisional'
+import { inClosedSeason, SEASON } from '@/lib/season'
+import SeasonClosed from '@/components/SeasonClosed/SeasonClosed'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,8 +52,10 @@ export default async function DashboardPage() {
 
   const board: LeaderboardRow[] = leaderboard || []
   const members = board.map((r) => ({ id: r.user_id, name: r.display_name }))
-  const scores = (roundScores || []) as RoundScore[]
-  const matchRows: MatchRow[] = dbMatches || []
+  // Temporada cerrada: solo cuenta lo del Clausura 2026, aunque el sync ya
+  // traiga partidos del año que viene (ver src/lib/season.ts).
+  const scores = ((roundScores || []) as RoundScore[]).filter((s) => inClosedSeason(s.round))
+  const matchRows: MatchRow[] = ((dbMatches || []) as MatchRow[]).filter((m) => inClosedSeason(m.round))
   const pronosticos: PredictionRow[] = predictions || []
 
   const scope = buildScopeData({ matches: matchRows, scores, members, context: 'Ranking general' })
@@ -194,7 +198,7 @@ export default async function DashboardPage() {
 
       <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.1rem' }}>
         <div style={{ minWidth: 0 }}>
-          <div className="eyebrow">Liga Profesional · Clausura 2026</div>
+          <div className="eyebrow">Liga Profesional · {SEASON.short}{SEASON.closed && scope.ended ? ' · Finalizado' : ''}</div>
           <h1 className="page-title" style={{ marginTop: 4 }}>Hola, {firstName}</h1>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -206,7 +210,14 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      {playoffs && (
+      {SEASON.closed && scope.ended ? (
+        <SeasonClosed
+          context="Ranking general"
+          playoffRows={scope.playoffRows}
+          generalRows={scope.general}
+          reportHref="/resumen"
+        />
+      ) : playoffs && (
         <PlayoffsHeroGate initialHidden={heroHidden}>
           <PlayoffsHero
             season={playoffs.def.season}

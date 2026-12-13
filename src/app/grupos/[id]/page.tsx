@@ -22,6 +22,8 @@ import { buildScopeData, meIn } from '@/lib/phaseData'
 import { computeFechaWinners, type RoundScore } from '@/lib/awards'
 import type { MatchRow } from '@/lib/db-types'
 import { pickFlyerFecha } from '@/lib/flyer'
+import { inClosedSeason, SEASON } from '@/lib/season'
+import SeasonClosed from '@/components/SeasonClosed/SeasonClosed'
 
 // Las columnas que pide esta página de `matches`.
 type PartidoDeTorneo = Omit<MatchRow, 'api_id' | 'status_detail'>
@@ -59,10 +61,11 @@ export default async function GrupoDetallePage(props: {
     // Puntos por fecha del torneo (respeta la fecha de arranque del grupo).
     supabase.rpc('get_group_round_scores', { gid: id }),
   ])
-  const matchesList: PartidoDeTorneo[] = allMatches || []
+  // Temporada cerrada: solo cuenta lo del Clausura 2026 (ver src/lib/season.ts).
+  const matchesList: PartidoDeTorneo[] = ((allMatches || []) as PartidoDeTorneo[]).filter((m) => inClosedSeason(m.round))
   const memberRows: Row[] = data || []
   const members = memberRows.map((r) => ({ id: r.user_id, name: r.display_name }))
-  const scores = (roundScores || []) as RoundScore[]
+  const scores = ((roundScores || []) as RoundScore[]).filter((s) => inClosedSeason(s.round))
 
   const scope = buildScopeData({ matches: matchesList, scores, members, context: group.name })
   const roundOrder = [...scope.info.keys()].sort()
@@ -82,6 +85,9 @@ export default async function GrupoDetallePage(props: {
   const finalized = tournamentEnded && groupStarted
   const waiting = tournamentEnded && !groupStarted
   const isOwner = group.owner_id === user.id
+  // Copa cerrada hasta el año que viene: cartel de cierre en vez del de playoffs
+  // y sin "Renovar" (se renueva cuando se abra la temporada 2027).
+  const seasonClosed = SEASON.closed && finalized
 
   // Rondas EN JUEGO: empezadas (algún partido ya arrancó) y no cerradas (algún
   // partido sin terminar). Por los postergados puede haber más de una a la vez.
@@ -191,8 +197,8 @@ export default async function GrupoDetallePage(props: {
               footnote="Puntos desde octavos de final · desempate por resultados exactos"
               emptyText="Los playoffs todavía no arrancaron."
             />
-            <TournamentFechas groupId={id} groupName={group.name} fechas={activeFechas} />
-            <TournamentFlyer data={flyerData} />
+            {!seasonClosed && <TournamentFechas groupId={id} groupName={group.name} fechas={activeFechas} />}
+            {!seasonClosed && <TournamentFlyer data={flyerData} />}
             <div style={{ marginTop: '2rem' }}>
               <SeasonAwards
                 scores={scope.playoffScores}
@@ -245,9 +251,19 @@ export default async function GrupoDetallePage(props: {
         </div>
       )}
 
-      <RenewTournament groupId={id} finalized={finalized} waiting={waiting} isOwner={isOwner} />
+      {seasonClosed ? (
+        <SeasonClosed
+          context={group.name}
+          playoffRows={scope.playoffRows}
+          generalRows={scope.general}
+          reportHref={`/resumen?t=${id}`}
+          isGroup
+        />
+      ) : (
+        <RenewTournament groupId={id} finalized={finalized} waiting={waiting} isOwner={isOwner} />
+      )}
 
-      {playoffs && (
+      {!seasonClosed && playoffs && (
         <PlayoffsHeroGate initialHidden={heroHidden}>
           <PlayoffsHero
             season={playoffs.def.season}

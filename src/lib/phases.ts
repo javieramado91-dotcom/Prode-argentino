@@ -35,7 +35,9 @@ export const PHASES: PhaseDef[] = [
     name: 'Playoffs',
     season: 'Torneo Clausura 2026',
     from: '2026-11-15',
-    to: null,
+    // Cerrada: el Clausura 2026 terminó con la final del 12/12. Lo que traiga el
+    // sync del 2027 no es parte de estos playoffs (ver src/lib/season.ts).
+    to: '2027-01-01',
   },
 ]
 
