@@ -1,0 +1,94 @@
+.wrap {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-color: rgba(251, 191, 36, 0.35);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(251, 191, 36, 0.12), transparent 60%),
+    radial-gradient(90% 80% at 0% 100%, rgba(116, 172, 223, 0.12), transparent 60%),
+    var(--color-bg-panel);
+}
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  margin: 0.2rem 0 0;
+}
+.lead {
+  max-width: 62ch;
+  color: #cbd5e1;
+  font-size: 1rem;
+  line-height: 1.55;
+  margin: 0;
+}
+.real {
+  max-width: 62ch;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+.champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 1.2rem 0 1.1rem;
+}
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--color-bg-inset);
+  border: 1px solid var(--line);
+}
+.champGold {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+.champIcon {
+  color: var(--color-accent);
+  display: inline-flex;
+  margin-bottom: 4px;
+}
+.champGold .champIcon {
+  color: var(--color-gold);
+}
+.champTitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.champName {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.champPts {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.note {
+  color: var(--color-text-dim);
+  font-size: 0.82rem;
+}
